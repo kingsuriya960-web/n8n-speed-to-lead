@@ -1,0 +1,203 @@
+{
+  "name": "Speed-to-Lead Instant Response & AI Lead Scoring",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "inbound-lead",
+        "responseMode": "onReceived"
+      },
+      "id": "201",
+      "name": "Webform Webhook Ingress",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body;\nreturn [{ json: { name: body.name, email: body.email, phone: body.phone, company: body.company, message: body.message, timestamp: new Date().toISOString() } }];"
+      },
+      "id": "202",
+      "name": "Lead Normalizer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "203",
+      "name": "Parallel Router",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendSms",
+        "message": "Hi {{ $json.name }}, thanks for reaching out! A specialist will review your request regarding '{{ $json.message }}' shortly. Can we help answer anything right now?",
+        "to": "={{ $json.phone }}"
+      },
+      "id": "204",
+      "name": "Twilio Instant SMS (<60s)",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        880,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "prompt": "Analyze lead: Company={{ $json.company }}, Message={{ $json.message }}. Rate ICP score 0-100 and output valid JSON: {\"score\": number, \"tier\": \"A\"|\"B\"|\"C\", \"reason\": string}"
+      },
+      "id": "205",
+      "name": "GPT-4o Intent & ICP Scorer",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [
+        880,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "create",
+        "email": "={{ $node['Lead Normalizer'].json.email }}",
+        "properties": {
+          "firstname": "={{ $node['Lead Normalizer'].json.name }}",
+          "company": "={{ $node['Lead Normalizer'].json.company }}"
+        }
+      },
+      "id": "206",
+      "name": "HubSpot Contact & Deal Create",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ JSON.parse($json.text).score }}",
+              "operation": "largerEqual",
+              "value2": 80
+            }
+          ]
+        }
+      },
+      "id": "207",
+      "name": "IF High Priority Tier A",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "#hot-leads",
+        "text": ":fire: *HOT LEAD ALERT (Score {{ JSON.parse($node['GPT-4o Intent & ICP Scorer'].json.text).score }})*\n*Name*: {{ $node['Lead Normalizer'].json.name }}\n*Company*: {{ $node['Lead Normalizer'].json.company }}\n*Message*: {{ $node['Lead Normalizer'].json.message }}"
+      },
+      "id": "208",
+      "name": "VIP Sales Rep Slack Dispatcher",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Webform Webhook Ingress": {
+      "main": [
+        [
+          {
+            "node": "Lead Normalizer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Normalizer": {
+      "main": [
+        [
+          {
+            "node": "Parallel Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parallel Router": {
+      "main": [
+        [
+          {
+            "node": "Twilio Instant SMS (<60s)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GPT-4o Intent & ICP Scorer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twilio Instant SMS (<60s)": {
+      "main": [
+        [
+          {
+            "node": "HubSpot Contact & Deal Create",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT-4o Intent & ICP Scorer": {
+      "main": [
+        [
+          {
+            "node": "IF High Priority Tier A",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF High Priority Tier A": {
+      "main": [
+        [
+          {
+            "node": "VIP Sales Rep Slack Dispatcher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
