@@ -2,7 +2,7 @@
 
 ![n8n](https://img.shields.io/badge/n8n-Workflow-FF6D5A?style=for-the-badge&logo=n8n&logoColor=white)
 ![OpenAI](https://img.shields.io/badge/OpenAI-GPT--4o-412991?style=for-the-badge&logo=openai&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-green.style=for-the-badge)
+![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 ![Status](https://img.shields.io/badge/Production-Ready-brightgreen?style=for-the-badge)
 
 ## 📌 Overview & Business Value
@@ -10,6 +10,18 @@ Sub-60-second automated lead engagement pipeline featuring parallel processing f
 
 ### 💡 Primary Use Case
 > **Inbound sales teams needing sub-minute lead response rates to increase contact rates by 391%.**
+
+## 🎬 Demo
+
+[**Watch the 67-second walkthrough**](./demo/walkthrough.mp4) — a lead runs through the whole workflow, step by step.
+
+<video src="./demo/walkthrough.mp4" controls width="100%"></video>
+
+The video follows one lead through the real workflow JSON in this repo. You watch the payload
+move from the webhook through normalisation, split into the two parallel branches (Twilio SMS
+and GPT-4o scoring), land in HubSpot, pass the Tier-A check, and reach a rep in Slack — each
+node reporting what it actually produced.
+
 
 ---
 
